@@ -1,107 +1,129 @@
 import { test, expect } from '@playwright/test';
 import { HomePage, SORT } from '../pages/HomePage';
-import { getCatalogue, type CatalogueProduct } from '../helpers/catalogue';
+import { getCatalogue } from '../helpers/catalogue';
 
-function isAscending(values: number[]): boolean {
-    return values.every((value, index) => index === 0 || values[index - 1] <= value);
+type Product = { name: string; price: number };
+
+function byPriceAscending(products: Product[]): number[] {
+    return products.map((product) => product.price).sort((a, b) => a - b);
 }
 
-function isDescending(values: number[]): boolean {
-    return values.every((value, index) => index === 0 || values[index - 1] >= value);
+function byPriceDescending(products: Product[]): number[] {
+    return products.map((product) => product.price).sort((a, b) => b - a);
 }
 
-function namesAreAtoZ(names: string[]): boolean {
-    const lower = names.map((name) => name.toLowerCase());
-    return lower.every((name, index) => index === 0 || lower[index - 1] <= name);
-}
-
-// Picks a search word from the catalogue that matches 3 to 9 products.
-function pickSearchWord(products: CatalogueProduct[]): string {
-    for (const product of products) {
-        const word = product.name.split(' ')[0];
-        if (word.length < 4) {
-            continue;
-        }
-        const matches = products.filter((item) => item.name.toLowerCase().includes(word.toLowerCase())).length;
-        if (matches >= 3 && matches <= 9) {
-            return word;
+// Picks a word from a real product name that matches between 3 and 9 products,
+// so the search results fit on one page and have more than one price to compare.
+function pickSearchWord(names: string[]): { word: string; matches: string[] } {
+    for (const name of names) {
+        for (const word of name.split(/\s+/)) {
+            if (!/^[A-Za-z]{4,}$/.test(word)) continue;
+            const matches = names.filter((other) => other.toLowerCase().includes(word.toLowerCase()));
+            if (matches.length >= 3 && matches.length <= 9) {
+                return { word: word.toLowerCase(), matches };
+            }
         }
     }
-    throw new Error('No search word found that matches 3 to 9 products');
+    throw new Error('No search word found that matches between 3 and 9 products in the current catalogue');
 }
 
 /**
- * TC-13
- * Risk: The sort may stop working when a shopper searches or filters after sorting.
- *
- * Expected behavior:
- * - The results stay sorted the way the shopper chose.
- * - Changing the direction after a filter updates the results and keeps the filter.
- *
- * Source: Assumption 17 (not confirmed by the product owner).
+ * TC-13a: Sort stays after searching
+ * Risk: Sorting stops working correctly when a shopper searches after sorting
+ * Expected behavior: after sorting by price (low to high) and searching, the results stay in price order
+ * Source: Assumption 17 (not confirmed by the product owner) and the sort dropdown on the page,
+ *         which still says "Price (Low - High)" after the search
  */
-test('TC-13 Sort stays after searching or filtering', async ({ page, request }) => {
+test('TC-13a Sort stays after searching', async ({ page, request }) => {
+    // DEF-01: the price sort is lost after a search (see docs/defects.md).
+    // Expected failure until the defect is fixed. Remove this line when it is fixed.
+    test.fail(true, 'Known defect DEF-01: Price sorting is lost after searching.');
     test.setTimeout(120000);
 
     const { products } = await getCatalogue(request);
-    const word = pickSearchWord(products);
-    const category = 'Pliers';
-    const categoryNames = products
-        .filter((product) => product.category === category)
-        .map((product) => product.name)
-        .sort();
+    const { word, matches } = pickSearchWord(products.map((product) => product.name));
+    const home = new HomePage(page);
 
-    const homePage = new HomePage(page);
+    await home.goto();
+    await home.sortBy(SORT.priceLowHigh);
+    await home.searchFor(word);
 
-    await test.step('Sort by price, then search', async () => {
-        await homePage.goto();
-        await homePage.sortBy(SORT.priceLowHigh);
-        await homePage.searchFor(word);
+    // Wait for the search results first, so the order check never runs on the old list
+    await expect
+        .poll(async () => (await home.getProducts()).map((product) => product.name).sort(), {
+            message: `Waiting for the search results for "${word}"`,
+            timeout: 15000,
+        })
+        .toEqual([...matches].sort());
 
-        await expect
-            .poll(async () => {
-                const shown = await homePage.getProducts();
-                return shown.length > 1 && isAscending(shown.map((product) => product.price));
-            })
-            .toBe(true);
-    });
+    await expect(async () => {
+        const shown = await home.getProducts();
+        expect(shown.length).toBeGreaterThan(1);
+        expect(shown.map((product) => product.price), `Prices shown after searching "${word}"`).toEqual(
+            byPriceAscending(shown),
+        );
+    }).toPass({ timeout: 10000 });
+});
+
+/**
+ * TC-13b: Sort stays after filtering
+ * Risk: Sorting stops working correctly when a shopper applies a filter after sorting
+ * Expected behavior: the results stay sorted after selecting a category, and
+ *                    changing the sort direction after the filter updates the results
+ * Source: Assumption 17 (not confirmed by the product owner)
+ */
+test('TC-13b Sort stays after filtering', async ({ page, request }) => {
+    test.setTimeout(120000);
+
+    const { products, perPage } = await getCatalogue(request);
+    const categoryNames = products.filter((product) => product.category === 'Pliers').map((product) => product.name);
+    expect(categoryNames.length, 'Pliers products in the catalogue').toBeGreaterThan(1);
+    expect(categoryNames.length, 'Pliers products must fit on one page').toBeLessThanOrEqual(perPage);
+
+    const home = new HomePage(page);
 
     await test.step('Sort by name, then select a category', async () => {
-        await homePage.goto();
-        await homePage.sortBy(SORT.nameAscending);
-        await homePage.selectCategory(category);
+        await home.goto();
+        await home.sortBy(SORT.nameAscending);
+        await home.selectCategory('Pliers');
 
         await expect
-            .poll(async () => {
-                const shown = await homePage.getProducts();
-                return shown.length > 1 && namesAreAtoZ(shown.map((product) => product.name));
+            .poll(async () => (await home.getProducts()).map((product) => product.name).sort(), {
+                message: 'Waiting for the Pliers category',
+                timeout: 15000,
             })
-            .toBe(true);
-    });
-
-    await test.step('Filter, then change the sort direction', async () => {
-        await homePage.goto();
-        await homePage.sortBy(SORT.priceLowHigh);
-        await homePage.selectCategory(category);
-
-        // Wait until the category filter has been applied before changing the direction.
-        await expect
-            .poll(async () => (await homePage.getProducts()).map((product) => product.name).sort())
-            .toEqual(categoryNames);
-
-        await homePage.sortBy(SORT.priceHighLow);
+            .toEqual([...categoryNames].sort());
 
         await expect(async () => {
-            const prices = (await homePage.getProducts()).map((product) => product.price);
-            expect(prices.length).toBeGreaterThan(1);
-            expect(
-                isDescending(prices),
-                `Prices shown after switching to Price (High - Low): ${prices.join(', ')}`
-            ).toBe(true);
+            const shown = (await home.getProducts()).map((product) => product.name);
+            const expected = [...shown].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+            expect(shown, 'Names shown after selecting Pliers').toEqual(expected);
+        }).toPass({ timeout: 10000 });
+    });
+
+    await test.step('Sort by price, select a category, then change the direction', async () => {
+        await home.goto();
+        await home.sortBy(SORT.priceLowHigh);
+        await home.selectCategory('Pliers');
+
+        // Wait for the category filter before changing the sort
+        await expect
+            .poll(async () => (await home.getProducts()).map((product) => product.name).sort(), {
+                message: 'Waiting for the Pliers category',
+                timeout: 15000,
+            })
+            .toEqual([...categoryNames].sort());
+
+        await home.sortBy(SORT.priceHighLow);
+
+        await expect(async () => {
+            const shown = await home.getProducts();
+            expect(shown.map((product) => product.price), 'Prices shown after switching to High - Low').toEqual(
+                byPriceDescending(shown),
+            );
         }).toPass({ timeout: 15000 });
 
-        // The filter is still applied after the sort direction changed.
-        const shownNames = (await homePage.getProducts()).map((product) => product.name).sort();
-        expect(shownNames).toEqual(categoryNames);
+        const finalNames = (await home.getProducts()).map((product) => product.name).sort();
+        expect(finalNames, 'Products after changing the direction').toEqual([...categoryNames].sort());
     });
 });
