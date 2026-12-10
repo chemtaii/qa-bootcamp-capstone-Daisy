@@ -12,19 +12,9 @@ async function getAllPages(request: APIRequestContext, query: string): Promise<A
             `https://api.practicesoftwaretesting.com/products?${query}&page=${pageNumber}`,
             {
                 headers: { Accept: 'application/json' },
-                timeout: 15000
+                timeout: 30000
             }
         );
-
-        if (!response.ok()) {
-            const errorBody = await response.text();
-
-            throw new Error(
-                `Request failed: ${response.status()} ${response.statusText()}\n` +
-                `URL: ${response.url()}\n` +
-                `Response: ${errorBody}`
-            );
-        }
 
         expect(response.status()).toBe(200);
 
@@ -55,6 +45,8 @@ async function getAllPages(request: APIRequestContext, query: string): Promise<A
  * Source: Product owner's answers (both ends of the price range are included).
  */
 test('TC-10 Minimum and maximum price are included', async ({ request }) => {
+    test.setTimeout(90000);
+
     // Pick one real product from the current catalogue, so no product ID or price is hard-coded.
     const catalogue = await getAllPages(request, 'sort=name,desc');
 
@@ -71,10 +63,10 @@ test('TC-10 Minimum and maximum price are included', async ({ request }) => {
 
     const filteredIds = filtered.map((product) => product.id);
 
-    // The product with that price should be included.
+    // The product with that price is shown.
     expect(filteredIds).toContain(chosen.id);
 
-    // Every product returned should have exactly that price.
+    // Every product shown has exactly that price.
     for (const product of filtered) {
         expect(product.price).toBe(price);
     }
