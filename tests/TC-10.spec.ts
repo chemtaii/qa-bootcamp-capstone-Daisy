@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { getWithRetry } from '../helpers/api';
 
 type ApiProduct = { id: string; name: string; price: number };
 
@@ -8,17 +9,15 @@ async function getAllPages(request: APIRequestContext, query: string): Promise<A
     let lastPage = 1;
 
     for (let pageNumber = 1; pageNumber <= lastPage; pageNumber++) {
-        const response = await request.get(
-            `https://api.practicesoftwaretesting.com/products?${query}&page=${pageNumber}`,
-            {
-                headers: { Accept: 'application/json' },
-                timeout: 30000
-            }
+        const response = await getWithRetry(
+            request,
+            `https://api.practicesoftwaretesting.com/products?${query}&page=${pageNumber}`
         );
 
-        expect(response.status()).toBe(200);
+        const text = await response.text();
+        expect(response.status(), `GET ${response.url()} returned: ${text}`).toBe(200);
 
-        const body = await response.json();
+        const body = JSON.parse(text);
         lastPage = body.last_page;
 
         for (const item of body.data) {
@@ -45,7 +44,7 @@ async function getAllPages(request: APIRequestContext, query: string): Promise<A
  * Source: Product owner's answers (both ends of the price range are included).
  */
 test('TC-10 Minimum and maximum price are included', async ({ request }) => {
-    test.setTimeout(90000);
+    test.setTimeout(120000);
 
     // Pick one real product from the current catalogue, so no product ID or price is hard-coded.
     const catalogue = await getAllPages(request, 'sort=name,desc');
@@ -56,10 +55,7 @@ test('TC-10 Minimum and maximum price are included', async ({ request }) => {
     const price = chosen.price;
 
     // Set both the minimum and the maximum to that product's price.
-    const filtered = await getAllPages(
-        request,
-        `between=price,${price},${price}`
-    );
+    const filtered = await getAllPages(request, `between=price,${price},${price}`);
 
     const filteredIds = filtered.map((product) => product.id);
 
