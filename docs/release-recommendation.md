@@ -14,7 +14,7 @@ I created 15 test scenarios and automated seven using Playwright and TypeScript.
 
 The automated tests cover partial search, case-insensitive search, price filtering, category filtering, price boundaries and price sorting. I also have tests for sorting after searching and filtering, but these still need attention.
 
-I checked full product search, searches with no results, special characters, multiple category selection and the page on a smaller screen manually. The results are recorded next to each scenario in [docs/test-plan.md](https://github.com/chemtaii/qa-bootcamp-capstone-Daisy/blob/main/docs/test-plan.md).
+I checked full product search (TC-01), searches with no results and special characters (TC-04) and multiple category selection (TC-08) manually, and they all passed. The page also worked on a smaller screen. The results are recorded next to each scenario in [docs/test-plan.md](https://github.com/chemtaii/qa-bootcamp-capstone-Daisy/blob/main/docs/test-plan.md).
 
 TC-02, TC-03, TC-07 and TC-10 passed every time I ran them, so I am confident that partial search, letter case, the category filter and the price boundaries work. TC-11 (price sort direction) passed most runs but failed once in CI.
 
@@ -24,14 +24,20 @@ TC-02, TC-03, TC-07 and TC-10 passed every time I ran them, so I am confident th
 
 When I select Price (Low - High) and then search for a product, the results sometimes stop being sorted correctly. The dropdown still shows Price (Low - High), but the product prices are out of order.
 
-I saw this in three out of five repeat runs of TC-13a. I saved screenshots showing the sorting before and after searching. The issue does not happen every time, so I still need to investigate it.
+I saw this in three out of five repeat runs of the automated test TC-13a. I saved screenshots showing the sorting before and after searching. The issue does not happen every time, so I still need to investigate it.
 
-**Evidence:**
+Evidence:
 
-- [DEF-01: sorting without searching](evidence/DEF-01-sort-without-search.png)
-- [DEF-01: search breaks the sort](evidence/DEF-01-search-breaks-sort.png)
-- [Sorting test (TC-13)](../tests/TC-13.spec.ts)
-- [Defect report](../docs/defects.md)
+- DEF-01 screenshot, sorting without searching (the products are in price order):
+
+  ![DEF-01: sorting without searching](evidence/DEF-01-sort-without-search.png)
+
+- DEF-01 screenshot, after searching (the dropdown still says Price (Low - High) but the prices are out of order):
+
+  ![DEF-01: search breaks the sort](evidence/DEF-01-search-breaks-sort.png)
+
+- [Sorting test (TC-13)](https://github.com/chemtaii/qa-bootcamp-capstone-Daisy/blob/main/tests/TC-13.spec.ts)
+- [Defect report](https://github.com/chemtaii/qa-bootcamp-capstone-Daisy/blob/main/docs/defects.md)
 
 ### DEF-02 – Price filtering
 
@@ -41,11 +47,11 @@ I checked it manually again using a range of $0–$6, and only products costing 
 
 I still need to investigate why the automated test showed products outside the selected range. It could be the product, or the way my test moves the slider.
 
-**Evidence:**
+Evidence:
 
-- [Price filter test (TC-06)](../tests/TC-06.spec.ts)
+- [Price filter test (TC-06)](https://github.com/chemtaii/qa-bootcamp-capstone-Daisy/blob/main/tests/TC-06.spec.ts)
 - [Failed CI run](https://github.com/chemtaii/qa-bootcamp-capstone-Daisy/actions/runs/48770946943)
-- [Defect report](../docs/defects.md)
+- [Defect report](https://github.com/chemtaii/qa-bootcamp-capstone-Daisy/blob/main/docs/defects.md)
 
 ### TC-13b – Sorting after filtering
 
@@ -73,19 +79,17 @@ The sorting issue could affect the order in which shoppers see products. The pri
 
 I also haven't completed all the important manual checks. These gaps mean I can't confidently say that search, filtering and sorting are working as expected.
 
-Against my release criteria, I can't recommend shipping yet. My tests have not passed reliably in CI, and I still have two issues that need investigation. My Hold conditions may be met because the price filter showed products outside the selected range during automated testing (DEF-02), and sorting was lost after searching (DEF-01).
+Against my release criteria: I can't recommend shipping, because tests did not pass reliably in CI and two High defects are open. My Hold conditions are possibly met, because the price filter may show a product outside the range (DEF-02) and the sort may be lost after a search (DEF-01).
 
-The biggest risk is that a shopper who sets a price range sees products above the maximum they chose. This was my highest-ranked risk.
-
-The latest CI result: **[Add the actual latest CI result and link here.]**
+The biggest risk is that a shopper who sets a price range sees products above the maximum they chose. This was my highest-ranked risk. The latest CI result: [add result].
 
 ## What would change my mind
 
 I would move to "Ship with known risks" if:
 
-1. I find out that DEF-02 comes from my test and not the product, or the Product Owner accepts it.
+1. I find out that DEF-02 comes from my test and not the product, or the product owner accepts it.
 2. TC-06, TC-11 and TC-13 pass several times in a row in CI.
-3. The Product Owner confirms that the sort should stay after a search (Assumption 17), and DEF-01 is fixed or accepted.
+3. The product owner confirms that the sort should stay after a search (Assumption 17), and DEF-01 is fixed or accepted.
 4. The remaining manual checks pass.
 
 If DEF-01 or DEF-02 is confirmed as a product problem and not fixed, the recommendation stays Hold.
