@@ -109,6 +109,7 @@ The tests read the current catalogue from the API on each run. They don't hard-c
 | Defect | Test | What happens |
 | --- | --- | --- |
 | DEF-01 | TC-13 | After sorting by price, searching loses the sort. The dropdown still says Price (Low - High) but the results are not in price order. It happened in 3 of 5 repeat runs, so it is intermittent. |
+| DEF-02 | TC-06 | The price filter sometimes shows products above the maximum price. Intermittent, cause not confirmed. |
 
 No test is marked `test.fail()` at the moment. DEF-01 did not happen on every run, so I could not call it repeatable, and I marked TC-13 `test.fixme()` instead. See `docs/defects.md`.
 

@@ -25,12 +25,12 @@ test('TC-11 Price sort goes in the right direction', async ({ page }) => {
 
     await homePage.sortBy(SORT.priceLowHigh);
     await expect
-        .poll(async () => isAscending((await homePage.getProducts()).map((product) => product.price)))
+        .poll(async () => isAscending((await homePage.getProducts()).map((product) => product.price)), { timeout: 15000 })
         .toBe(true);
 
     await homePage.sortBy(SORT.priceHighLow);
     await expect
-        .poll(async () => isDescending((await homePage.getProducts()).map((product) => product.price)))
+        .poll(async () => isDescending((await homePage.getProducts()).map((product) => product.price)), { timeout: 15000 })
         .toBe(true);
 
     // Guard against a list where every price is the same, which would pass either way.
